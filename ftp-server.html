@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FTPVault – Secure File Transfer</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14;
+    --bg2: #0d1321;
+    --bg3: #111827;
+    --card: #0f172a;
+    --border: #1e293b;
+    --border2: #2d3a50;
+    --accent: #00d4ff;
+    --accent2: #0099cc;
+    --green: #00ff88;
+    --red: #ff4757;
+    --yellow: #ffd32a;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ═══════════════ SCROLLBAR ═══════════════ */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius:3px; }
+
+  /* ═══════════════ VIEWS ═══════════════ */
+  .view { display:none; }
+  .view.active { display:block; }
+
+  /* ═══════════════ HOMEPAGE ═══════════════ */
+  #homepage {
+    min-height: 100vh;
+    background: var(--bg);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .grid-bg {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .glow-orb {
+    position: fixed;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,212,255,0.08) 0%, transparent 70%);
+    top: -200px; left: -200px;
+    pointer-events: none;
+    z-index: 0;
+    animation: orb-drift 8s ease-in-out infinite alternate;
+  }
+  .glow-orb2 {
+    position: fixed;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,255,136,0.06) 0%, transparent 70%);
+    bottom: -100px; right: -100px;
+    pointer-events: none;
+    z-index: 0;
+    animation: orb-drift 10s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes orb-drift {
+    from { transform: translate(0,0); }
+    to   { transform: translate(60px,40px); }
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    padding: 0 40px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,12,20,0.9);
+    backdrop-filter: blur(20px);
+  }
+
+  .nav-logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-logo span { color: var(--text); }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 20px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    text-decoration: none;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+    border: 1px solid var(--border2);
+  }
+  .btn-ghost:hover { background: var(--bg3); color: var(--text); border-color: var(--accent); }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #33ddff; box-shadow: 0 0 20px rgba(0,212,255,0.4); }
+
+  .btn-danger {
+    background: var(--red);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-danger:hover { background: #ff6b7a; }
+
+  .btn-success {
+    background: var(--green);
+    color: #000;
+    font-weight: 700;
+  }
+  .btn-success:hover { background: #33ffaa; box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+
+  .btn-sm { padding: 5px 12px; font-size: 12px; }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    z-index: 1;
+    padding: 140px 40px 80px;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 100px;
+    border: 1px solid rgba(0,212,255,0.3);
+    background: rgba(0,212,255,0.05);
+    font-size: 12px;
+    color: var(--accent);
+    margin-bottom: 32px;
+    animation: fade-up 0.6s ease both;
+  }
+
+  .hero h1 {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: clamp(40px, 6vw, 80px);
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 24px;
+    animation: fade-up 0.6s 0.1s ease both;
+  }
+
+  .hero h1 .accent { color: var(--accent); }
+  .hero h1 .green { color: var(--green); }
+
+  .hero-sub {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 560px;
+    margin: 0 auto 40px;
+    line-height: 1.7;
+    animation: fade-up 0.6s 0.2s ease both;
+  }
+
+  .hero-btns {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    animation: fade-up 0.6s 0.3s ease both;
+  }
+
+  @keyframes fade-up {
+    from { opacity:0; transform: translateY(20px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  /* TERMINAL DEMO */
+  .terminal-demo {
+    position: relative;
+    z-index: 1;
+    max-width: 800px;
+    margin: 60px auto 80px;
+    background: var(--card);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5), 0 0 60px rgba(0,212,255,0.05);
+    animation: fade-up 0.6s 0.4s ease both;
+  }
+
+  .terminal-header {
+    padding: 12px 16px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dot { width:12px; height:12px; border-radius:50%; }
+  .dot-r { background: var(--red); }
+  .dot-y { background: var(--yellow); }
+  .dot-g { background: var(--green); }
+
+  .terminal-title { margin-left: 8px; font-size: 12px; color: var(--text3); }
+
+  .terminal-body { padding: 24px; font-size: 13px; line-height: 2; }
+  .t-line { display: flex; gap: 8px; }
+  .t-prompt { color: var(--green); }
+  .t-cmd { color: var(--text); }
+  .t-out { color: var(--text2); padding-left: 16px; }
+  .t-success { color: var(--green); padding-left: 16px; }
+  .t-accent { color: var(--accent); padding-left: 16px; }
+
+  /* FEATURES */
+  .features {
+    position: relative; z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 40px 100px;
+  }
+
+  .section-label {
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: clamp(28px, 3vw, 40px);
+    margin-bottom: 48px;
+    letter-spacing: -1px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .feature-card {
+    background: var(--card);
+    padding: 32px;
+    transition: background 0.2s;
+  }
+  .feature-card:hover { background: var(--bg3); }
+
+  .feature-icon {
+    font-size: 28px;
+    margin-bottom: 16px;
+  }
+
+  .feature-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 16px;
+    margin-bottom: 8px;
+  }
+
+  .feature-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+
+  /* STATS */
+  .stats {
+    position: relative; z-index:1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 40px 100px;
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .stat {
+    background: var(--card);
+    padding: 40px 32px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 40px;
+    color: var(--accent);
+    letter-spacing: -2px;
+    display: block;
+    margin-bottom: 8px;
+  }
+  .stat-label { font-size: 12px; color: var(--text2); }
+
+  /* ════════ LOGIN MODAL ════════ */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 40px;
+    width: 100%;
+    max-width: 440px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+    animation: modal-in 0.3s ease;
+  }
+
+  @keyframes modal-in {
+    from { opacity:0; transform: scale(0.95) translateY(20px); }
+    to   { opacity:1; transform: scale(1) translateY(0); }
+  }
+
+  .modal-logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 22px;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .modal-sub { font-size: 13px; color: var(--text2); margin-bottom: 32px; }
+
+  .tab-btns {
+    display: flex;
+    background: var(--bg3);
+    border-radius: 8px;
+    padding: 4px;
+    margin-bottom: 28px;
+    gap: 4px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 8px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .form-group { margin-bottom: 20px; }
+
+  .form-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text2);
+    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+  }
+
+  .form-input {
+    width: 100%;
+    padding: 11px 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .form-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+  }
+
+  .form-select {
+    width: 100%;
+    padding: 11px 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    cursor: pointer;
+  }
+  .form-select:focus { border-color: var(--accent); }
+
+  .form-error {
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 6px;
+    display: none;
+  }
+
+  .btn-full { width: 100%; justify-content: center; padding: 12px; font-size: 14px; }
+
+  .modal-close {
+    position: absolute;
+    top: 16px; right: 20px;
+    background: none; border: none;
+    color: var(--text3); font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+  }
+  .modal-close:hover { color: var(--text); }
+
+  /* ════════ DASHBOARD ════════ */
+  #dashboard {
+    display: none;
+    min-height: 100vh;
+    background: var(--bg);
+  }
+  #dashboard.active { display: flex; }
+
+  .sidebar {
+    width: 240px;
+    min-height: 100vh;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0;
+    z-index: 50;
+    transition: transform 0.3s;
+  }
+
+  .sidebar-logo {
+    padding: 24px 20px;
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 18px;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sidebar-user {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--green));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    color: #000;
+    flex-shrink: 0;
+  }
+
+  .user-info { overflow: hidden; }
+  .user-name { font-size: 13px; font-weight: 600; color: var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .user-role { font-size: 11px; color: var(--text3); }
+
+  .sidebar-nav { padding: 16px 12px; flex: 1; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    font-family: var(--mono);
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active { background: rgba(0,212,255,0.1); color: var(--accent); }
+  .nav-item .nav-icon { font-size: 16px; width: 20px; text-align:center; }
+
+  .sidebar-bottom {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .main-content {
+    margin-left: 240px;
+    flex: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .topbar {
+    height: 64px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    background: var(--bg2);
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+
+  .topbar-title {
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  .topbar-actions { display: flex; gap: 10px; align-items: center; }
+
+  .page { display: none; padding: 32px; }
+  .page.active { display: block; }
+
+  /* ════════ FILE MANAGER ════════ */
+  .fm-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text2);
+    flex: 1;
+    min-width: 0;
+  }
+
+  .breadcrumb span { color: var(--accent); cursor: pointer; }
+  .breadcrumb span:hover { text-decoration: underline; }
+  .breadcrumb .sep { color: var(--text3); }
+
+  .upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: 12px;
+    padding: 48px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 24px;
+    background: var(--card);
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(0,212,255,0.03);
+  }
+
+  .upload-zone-icon { font-size: 40px; margin-bottom: 12px; }
+  .upload-zone-title { font-family: var(--sans); font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .upload-zone-sub { font-size: 12px; color: var(--text2); }
+
+  #file-input { display: none; }
+
+  /* FILE TABLE */
+  .file-table-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .file-table-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .file-table-title { font-family: var(--sans); font-weight: 700; font-size: 15px; }
+
+  .file-search {
+    padding: 7px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    width: 200px;
+  }
+  .file-search:focus { border-color: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th {
+    padding: 12px 20px;
+    text-align: left;
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text3);
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 14px 20px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .file-icon { font-size: 18px; margin-right: 10px; }
+
+  .file-name { display: flex; align-items: center; color: var(--text); }
+  .file-size { color: var(--text2); font-size: 12px; }
+  .file-date { color: var(--text2); font-size: 12px; }
+
+  .badge {
+    display: inline-flex;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-blue { background: rgba(0,212,255,0.1); color: var(--accent); }
+  .badge-green { background: rgba(0,255,136,0.1); color: var(--green); }
+  .badge-red { background: rgba(255,71,87,0.1); color: var(--red); }
+  .badge-yellow { background: rgba(255,211,42,0.1); color: var(--yellow); }
+
+  .file-actions { display: flex; gap: 6px; }
+
+  /* PROGRESS BAR */
+  .upload-progress {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .upload-progress.active { display: block; }
+
+  .progress-info { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
+  .progress-bar {
+    height: 6px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--green));
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.1s;
+  }
+
+  /* ════════ ADMIN PANEL ════════ */
+  .admin-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px,1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+
+  .stat-card-label { font-size: 12px; color: var(--text2); margin-bottom: 8px; letter-spacing: 0.5px; }
+  .stat-card-value { font-family: var(--sans); font-size: 32px; font-weight: 800; color: var(--text); letter-spacing: -1px; }
+  .stat-card-sub { font-size: 12px; color: var(--green); margin-top: 4px; }
+
+  .admin-section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+
+  .admin-section-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .admin-section-title { font-family: var(--sans); font-weight: 700; font-size: 15px; }
+
+  /* USER FORM */
+  .user-form {
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .form-row { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  /* ACTIVITY LOG */
+  .activity-list { padding: 0; }
+
+  .activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .activity-item:last-child { border-bottom: none; }
+
+  .activity-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+
+  .activity-content { flex: 1; }
+  .activity-msg { color: var(--text); margin-bottom: 2px; }
+  .activity-time { font-size: 11px; color: var(--text3); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    padding: 60px;
+    text-align: center;
+    color: var(--text3);
+  }
+  .empty-state-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-state-text { font-size: 14px; }
+
+  /* ════════ NOTIFICATIONS ════════ */
+  #notif-container {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .notif {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    pointer-events: all;
+    animation: notif-in 0.3s ease;
+    max-width: 320px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .notif-success { background: #0a2e1d; border: 1px solid var(--green); color: var(--green); }
+  .notif-error   { background: #2e0a10; border: 1px solid var(--red);   color: var(--red); }
+  .notif-info    { background: #0a1e2e; border: 1px solid var(--accent); color: var(--accent); }
+
+  @keyframes notif-in {
+    from { opacity:0; transform: translateX(20px); }
+    to   { opacity:1; transform: translateX(0); }
+  }
+
+  /* ════════ RESPONSIVE ════════ */
+  @media (max-width: 768px) {
+    nav { padding: 0 16px; }
+    .hero { padding: 120px 16px 60px; }
+    .features, .stats { padding: 0 16px 60px; }
+    .stats { grid-template-columns: repeat(2,1fr); }
+    .sidebar { transform: translateX(-100%); }
+    .sidebar.open { transform: translateX(0); }
+    .main-content { margin-left: 0; }
+    .user-form { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .page { padding: 16px; }
+    .topbar { padding: 0 16px; }
+  }
+
+  /* ════════ MISC ════════ */
+  .text-green { color: var(--green); }
+  .text-red   { color: var(--red); }
+  .text-accent { color: var(--accent); }
+  .text-muted { color: var(--text2); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 40px 0;
+  }
+
+  .inline-form {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+
+  .inline-form .form-group { margin: 0; flex: 1; min-width: 140px; }
+
+  /* MOBILE MENU TOGGLE */
+  .menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-size: 22px;
+    cursor: pointer;
+    padding: 4px;
+  }
+
+  @media (max-width: 768px) {
+    .menu-toggle { display: flex; }
+  }
+
+  /* Homepage sections spacing */
+  .hp-section {
+    position: relative; z-index:1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 40px 80px;
+  }
+
+  @media (max-width: 768px) {
+    .hp-section { padding: 0 16px 60px; }
+    .features { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ NOTIFICATIONS ═══════════ -->
+<div id="notif-container"></div>
+
+<!-- ═══════════════════════════════════════
+     HOMEPAGE
+═══════════════════════════════════════ -->
+<div id="homepage" class="view active">
+  <div class="grid-bg"></div>
+  <div class="glow-orb"></div>
+  <div class="glow-orb2"></div>
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">📡 <span>Jerico<span>FTP</span>Vault</div>
+    <div class="nav-links">
+      <button class="btn btn-ghost" onclick="showModal('login')">Login</button>
+      <button class="btn btn-primary" onclick="showModal('register')">Get Started</button>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge">🔒 Enterprise-grade security · 256-bit AES encryption</div>
+    <h1>The <span class="accent">Secure FTP</span> Server<br>Built for <span class="green">Modern Teams</span></h1>
+    <p class="hero-sub">Upload, manage, and share files with lightning speed and military-grade encryption. No complicated setup — just pure, reliable file transfer.</p>
+    <div class="hero-btns">
+      <button class="btn btn-primary" onclick="showModal('register')" style="padding:12px 28px;font-size:14px">🚀 Start Free Trial</button>
+      <button class="btn btn-ghost" onclick="showModal('login')" style="padding:12px 28px;font-size:14px">→ Sign In</button>
+    </div>
+  </div>
+
+  <!-- TERMINAL DEMO -->
+  <div class="hp-section" style="padding-top:0">
+    <div class="terminal-demo">
+      <div class="terminal-header">
+        <div class="dot dot-r"></div>
+        <div class="dot dot-y"></div>
+        <div class="dot dot-g"></div>
+        <span class="terminal-title">ftpvault — bash</span>
+      </div>
+      <div class="terminal-body">
+        <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">ftpvault connect --host vault.example.com --user admin</span></div>
+        <div class="t-line"><span class="t-success">✓ Connection established (TLS 1.3)</span></div>
+        <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">ftpvault upload ./reports/Q4-2024.pdf</span></div>
+        <div class="t-line"><span class="t-accent">⟳ Uploading... [████████████████] 100%</span></div>
+        <div class="t-line"><span class="t-success">✓ Uploaded: Q4-2024.pdf (2.4 MB) in 0.8s</span></div>
+        <div class="t-line"><span class="t-prompt">$</span><span class="t-cmd">ftpvault ls --format=json</span></div>
+        <div class="t-line"><span class="t-out">{ files: 142, dirs: 18, total: "4.7 GB", encrypted: true }</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="features">
+    <div class="section-label">// Why FTPVault</div>
+    <div class="section-title">Everything you need.<br>Nothing you don't.</div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <div class="feature-title">Lightning Fast Transfers</div>
+        <div class="feature-desc">Multi-threaded transfers push data at wire speed. Upload gigabytes in seconds with intelligent compression.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔐</div>
+        <div class="feature-title">Military-Grade Encryption</div>
+        <div class="feature-desc">256-bit AES encryption at rest and TLS 1.3 in transit. Your data is always protected.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">👥</div>
+        <div class="feature-title">User Management</div>
+        <div class="feature-desc">Create users, assign roles, set permissions and quotas. Full admin control from one dashboard.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📊</div>
+        <div class="feature-title">Real-Time Monitoring</div>
+        <div class="feature-desc">Live activity logs, transfer speeds, and usage analytics. Know exactly what's happening at all times.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔄</div>
+        <div class="feature-title">Auto Sync & Backup</div>
+        <div class="feature-desc">Schedule automatic backups and sync across locations. Never lose a file again.</div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🌐</div>
+        <div class="feature-title">Cross-Platform</div>
+        <div class="feature-desc">Works on Windows, macOS, Linux, iOS, and Android. Access your files from anywhere.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="hp-section">
+    <div class="stats" style="max-width:100%;padding:0;margin-bottom:0">
+      <div class="stat">
+        <span class="stat-num">10K+</span>
+        <span class="stat-label">Active Teams</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">99.9%</span>
+        <span class="stat-label">Uptime SLA</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">5PB+</span>
+        <span class="stat-label">Files Transferred</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num">24/7</span>
+        <span class="stat-label">Expert Support</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div style="position:relative;z-index:1;border-top:1px solid var(--border);padding:40px;text-align:center;font-size:12px;color:var(--text3);margin-top:40px">
+    © 2025 FTPVault · Built for developers, trusted by enterprises
+    <span style="color:var(--border2);margin:0 12px">|</span>
+    <a href="#" style="color:var(--text3);text-decoration:none">Privacy</a>
+    <span style="color:var(--border2);margin:0 12px">|</span>
+    <a href="#" style="color:var(--text3);text-decoration:none">Terms</a>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     LOGIN / REGISTER MODAL
+═══════════════════════════════════════ -->
+<div class="modal-overlay" id="auth-modal" onclick="closeModalOutside(event)">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-logo">📡 FTPVault</div>
+    <div class="modal-sub" id="modal-sub-text">Sign in to your account</div>
+
+    <div class="tab-btns">
+      <button class="tab-btn active" id="tab-login" onclick="switchTab('login')">Login</button>
+      <button class="tab-btn" id="tab-register" onclick="switchTab('register')">Register</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="form-login">
+      <div class="form-group">
+        <label class="form-label">USERNAME</label>
+        <input class="form-input" type="text" id="login-username" placeholder="admin" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <input class="form-input" type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+        <div class="form-error" id="login-error">Invalid username or password</div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="handleLogin()">Sign In →</button>
+    </div>
+
+    <!-- REGISTER FORM -->
+    <div id="form-register" style="display:none">
+      <div class="form-group">
+        <label class="form-label">FULL NAME</label>
+        <input class="form-input" type="text" id="reg-name" placeholder="John Doe">
+      </div>
+      <div class="form-group">
+        <label class="form-label">USERNAME</label>
+        <input class="form-input" type="text" id="reg-username" placeholder="johndoe">
+        <div class="form-error" id="reg-error">Username already taken</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">EMAIL</label>
+        <input class="form-input" type="email" id="reg-email" placeholder="john@company.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <input class="form-input" type="password" id="reg-password" placeholder="Min. 6 characters">
+      </div>
+      <button class="btn btn-success btn-full" onclick="handleRegister()">Create Account →</button>
+    </div>
+
+    <div style="margin-top:20px;text-align:center;font-size:11px;color:var(--text3)">
+      Demo: admin / admin123 &nbsp;|&nbsp; 14-day free trial · No credit card
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════════ -->
+<div id="dashboard" class="view">
+  <!-- SIDEBAR -->
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-logo">📡 <span style="color:var(--text)">FTP</span>Vault</div>
+
+    <div class="sidebar-user">
+      <div class="avatar" id="sidebar-avatar">A</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebar-username">Admin</div>
+        <div class="user-role" id="sidebar-role">Administrator</div>
+      </div>
+    </div>
+
+    <div class="sidebar-nav">
+      <button class="nav-item active" onclick="showPage('files')" id="nav-files">
+        <span class="nav-icon">📁</span> File Manager
+      </button>
+      <button class="nav-item" onclick="showPage('admin')" id="nav-admin" style="display:none">
+        <span class="nav-icon">⚙️</span> Admin Panel
+      </button>
+      <button class="nav-item" onclick="showPage('activity')" id="nav-activity">
+        <span class="nav-icon">📋</span> Activity Log
+      </button>
+    </div>
+
+    <div class="sidebar-bottom">
+      <button class="nav-item" onclick="handleLogout()" style="color:var(--red)">
+        <span class="nav-icon">🚪</span> Logout
+      </button>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+    <div class="topbar">
+      <div style="display:flex;align-items:center;gap:12px">
+        <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+        <div class="topbar-title" id="topbar-title">File Manager</div>
+      </div>
+      <div class="topbar-actions">
+        <div style="font-size:12px;color:var(--text2);padding:6px 12px;background:var(--bg3);border-radius:6px;border:1px solid var(--border)">
+          📡 ftp.vault.local <span style="color:var(--green)">● LIVE</span>
+        </div>
+        <div class="avatar" id="topbar-avatar" style="cursor:pointer" onclick="handleLogout()" title="Logout">A</div>
+      </div>
+    </div>
+
+    <!-- FILE MANAGER PAGE -->
+    <div class="page active" id="page-files">
+      <div class="fm-toolbar">
+        <div class="breadcrumb">
+          <span onclick="navigateTo('root')">🏠 root</span>
+          <span class="sep" id="path-display"></span>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="document.getElementById('file-input').click()">
+          ⬆️ Upload File
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="createFolder()">📂 New Folder</button>
+        <input type="file" id="file-input" multiple onchange="handleFileUpload(event)">
+      </div>
+
+      <!-- UPLOAD PROGRESS -->
+      <div class="upload-progress" id="upload-progress">
+        <div class="progress-info">
+          <span id="upload-filename">Uploading...</span>
+          <span id="upload-pct">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- DROP ZONE -->
+      <div class="upload-zone" id="drop-zone"
+           ondragover="dragOver(event)" ondragleave="dragLeave(event)"
+           ondrop="dropFile(event)" onclick="document.getElementById('file-input').click()">
+        <div class="upload-zone-icon">📤</div>
+        <div class="upload-zone-title">Drop files here or click to upload</div>
+        <div class="upload-zone-sub">Supports all file types · Max 2GB per file</div>
+      </div>
+
+      <!-- FILE TABLE -->
+      <div class="file-table-wrap">
+        <div class="file-table-header">
+          <div class="file-table-title">📁 Files &amp; Folders</div>
+          <input class="file-search" placeholder="🔍 Search files..." oninput="searchFiles(this.value)">
+        </div>
+        <table id="file-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>Size</th>
+              <th>Uploaded</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="file-tbody"></tbody>
+        </table>
+        <div class="empty-state" id="file-empty" style="display:none">
+          <div class="empty-state-icon">📭</div>
+          <div class="empty-state-text">No files yet. Upload something to get started.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN PAGE -->
+    <div class="page" id="page-admin">
+      <!-- STATS ROW -->
+      <div class="admin-grid" id="admin-stats-grid"></div>
+
+      <!-- ADD USER -->
+      <div class="admin-section">
+        <div class="admin-section-header">
+          <div class="admin-section-title">➕ Register FTP User</div>
+        </div>
+        <div class="user-form">
+          <div class="form-group">
+            <label class="form-label">FULL NAME</label>
+            <input class="form-input" type="text" id="new-name" placeholder="Full name">
+          </div>
+          <div class="form-group">
+            <label class="form-label">USERNAME</label>
+            <input class="form-input" type="text" id="new-username" placeholder="username">
+          </div>
+          <div class="form-group">
+            <label class="form-label">EMAIL</label>
+            <input class="form-input" type="email" id="new-email" placeholder="user@email.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">PASSWORD</label>
+            <input class="form-input" type="password" id="new-password" placeholder="Password">
+          </div>
+          <div class="form-group">
+            <label class="form-label">ROLE</label>
+            <select class="form-select" id="new-role">
+              <option value="user">User</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">STORAGE QUOTA</label>
+            <select class="form-select" id="new-quota">
+              <option value="1GB">1 GB</option>
+              <option value="5GB">5 GB</option>
+              <option value="10GB">10 GB</option>
+              <option value="Unlimited">Unlimited</option>
+            </select>
+          </div>
+          <div style="grid-column:1/-1">
+            <button class="btn btn-success" onclick="adminAddUser()">✅ Register User</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- USER LIST -->
+      <div class="admin-section">
+        <div class="admin-section-header">
+          <div class="admin-section-title">👥 Registered Users</div>
+          <div style="font-size:12px;color:var(--text2)" id="user-count-label">0 users</div>
+        </div>
+        <table id="users-table" style="width:100%">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Quota</th>
+              <th>Status</th>
+              <th>Joined</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ACTIVITY PAGE -->
+    <div class="page" id="page-activity">
+      <div class="admin-section">
+        <div class="admin-section-header">
+          <div class="admin-section-title">📋 Activity Log</div>
+          <button class="btn btn-ghost btn-sm" onclick="clearActivity()">Clear</button>
+        </div>
+        <div class="activity-list" id="activity-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════ -->
+<script>
+// ════════ STATE ════════
+let currentUser = null;
+
+const USERS_KEY  = 'ftpvault_users';
+const FILES_KEY  = 'ftpvault_files';
+const ACTIVITY_KEY = 'ftpvault_activity';
+
+function getUsers()    { return JSON.parse(localStorage.getItem(USERS_KEY)  || '[]'); }
+function getFiles()    { return JSON.parse(localStorage.getItem(FILES_KEY)  || '[]'); }
+function getActivity() { return JSON.parse(localStorage.getItem(ACTIVITY_KEY) || '[]'); }
+
+function saveUsers(u)    { localStorage.setItem(USERS_KEY,  JSON.stringify(u)); }
+function saveFiles(f)    { localStorage.setItem(FILES_KEY,  JSON.stringify(f)); }
+function saveActivity(a) { localStorage.setItem(ACTIVITY_KEY, JSON.stringify(a)); }
+
+// Seed default admin
+(function() {
+  const users = getUsers();
+  if (!users.find(u => u.username === 'admin')) {
+    users.push({
+      id: 'u1', name: 'Administrator', username: 'admin',
+      email: 'admin@ftpvault.io', password: 'admin123',
+      role: 'admin', quota: 'Unlimited', status: 'active',
+      joined: new Date().toISOString()
+    });
+    saveUsers(users);
+  }
+})();
+
+// ════════ NOTIFICATIONS ════════
+function notify(msg, type='info') {
+  const icons = { success:'✅', error:'❌', info:'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `notif notif-${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('notif-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ════════ MODAL ════════
+function showModal(tab='login') {
+  document.getElementById('auth-modal').classList.add('active');
+  switchTab(tab);
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('auth-modal').classList.remove('active');
+  document.body.style.overflow = '';
+  clearLoginError();
+}
+
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('auth-modal')) closeModal();
+}
+
+function switchTab(tab) {
+  document.getElementById('form-login').style.display    = tab==='login'    ? 'block' : 'none';
+  document.getElementById('form-register').style.display = tab==='register' ? 'block' : 'none';
+  document.getElementById('tab-login').classList.toggle('active',    tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+  document.getElementById('modal-sub-text').textContent = tab==='login'
+    ? 'Sign in to your account'
+    : 'Create your FTPVault account';
+  clearLoginError();
+}
+
+function clearLoginError() {
+  document.getElementById('login-error').style.display = 'none';
+  document.getElementById('reg-error').style.display   = 'none';
+}
+
+// ════════ AUTH ════════
+function handleLogin() {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value;
+  const users = getUsers();
+  const user = users.find(u => u.username === username && u.password === password);
+
+  if (!user) {
+    document.getElementById('login-error').style.display = 'block';
+    return;
+  }
+
+  currentUser = user;
+  closeModal();
+  loadDashboard();
+  logActivity(`${user.name} logged in`, 'login', 'var(--green)');
+  notify(`Welcome back, ${user.name}!`, 'success');
+}
+
+function handleRegister() {
+  const name     = document.getElementById('reg-name').value.trim();
+  const username = document.getElementById('reg-username').value.trim().toLowerCase();
+  const email    = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+
+  if (!name || !username || !email || !password) {
+    notify('Please fill in all fields', 'error'); return;
+  }
+  if (password.length < 6) {
+    notify('Password must be at least 6 characters', 'error'); return;
+  }
+
+  const users = getUsers();
+  if (users.find(u => u.username === username)) {
+    document.getElementById('reg-error').style.display = 'block';
+    document.getElementById('reg-error').textContent = 'Username already taken';
+    return;
+  }
+
+  const newUser = {
+    id: 'u_' + Date.now(),
+    name, username, email, password,
+    role: 'user', quota: '1GB', status: 'active',
+    joined: new Date().toISOString()
+  };
+  users.push(newUser);
+  saveUsers(users);
+
+  currentUser = newUser;
+  closeModal();
+  loadDashboard();
+  logActivity(`${newUser.name} registered & logged in`, 'register', 'var(--accent)');
+  notify(`Account created! Welcome, ${newUser.name}!`, 'success');
+}
+
+function handleLogout() {
+  if (currentUser) logActivity(`${currentUser.name} logged out`, 'logout', 'var(--yellow)');
+  currentUser = null;
+  document.getElementById('dashboard').classList.remove('active');
+  document.getElementById('homepage').classList.add('active');
+  document.getElementById('dashboard').style.display = 'none';
+  document.getElementById('homepage').style.display  = 'block';
+  notify('Logged out successfully', 'info');
+}
+
+// ════════ DASHBOARD ════════
+function loadDashboard() {
+  document.getElementById('homepage').style.display  = 'none';
+  document.getElementById('dashboard').style.display = 'flex';
+  document.getElementById('dashboard').classList.add('active');
+
+  // Set user info
+  const initials = currentUser.name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('sidebar-avatar').textContent  = initials;
+  document.getElementById('topbar-avatar').textContent   = initials;
+  document.getElementById('sidebar-username').textContent = currentUser.name;
+  document.getElementById('sidebar-role').textContent    = currentUser.role === 'admin' ? '⭐ Administrator' : '👤 FTP User';
+
+  // Show admin nav if admin
+  document.getElementById('nav-admin').style.display = currentUser.role === 'admin' ? 'flex' : 'none';
+
+  showPage('files');
+  renderFiles();
+}
+
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  document.getElementById(`page-${page}`).classList.add('active');
+  const nav = document.getElementById(`nav-${page}`);
+  if (nav) nav.classList.add('active');
+
+  const titles = { files:'File Manager', admin:'Admin Panel', activity:'Activity Log' };
+  document.getElementById('topbar-title').textContent = titles[page] || '';
+
+  if (page === 'admin') renderAdminPanel();
+  if (page === 'activity') renderActivity();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+}
+
+// ════════ FILE MANAGER ════════
+let currentPath = [];
+
+function getFileIcon(name, type) {
+  if (type === 'folder') return '📁';
+  const ext = name.split('.').pop().toLowerCase();
+  const icons = {
+    pdf:'📄', doc:'📝', docx:'📝', txt:'📃', xls:'📊', xlsx:'📊',
+    png:'🖼️', jpg:'🖼️', jpeg:'🖼️', gif:'🖼️', svg:'🎨', webp:'🖼️',
+    mp4:'🎬', mov:'🎬', avi:'🎬', mp3:'🎵', wav:'🎵', flac:'🎵',
+    zip:'🗜️', rar:'🗜️', tar:'🗜️', gz:'🗜️',
+    js:'🟨', ts:'🔷', py:'🐍', html:'🌐', css:'🎨', json:'🔧',
+    sh:'⚡', exe:'⚙️', dmg:'💿', iso:'💿',
+    csv:'📊', sql:'🗄️', md:'📝', xml:'🔧'
+  };
+  return icons[ext] || '📄';
+}
+
+function getFileType(name, type) {
+  if (type === 'folder') return 'folder';
+  const ext = name.split('.').pop().toLowerCase();
+  const types = {
+    pdf:'PDF', doc:'Word', docx:'Word', txt:'Text', xls:'Excel', xlsx:'Excel',
+    png:'Image', jpg:'Image', jpeg:'Image', gif:'Image', svg:'Image', webp:'Image',
+    mp4:'Video', mov:'Video', mp3:'Audio', wav:'Audio',
+    zip:'Archive', rar:'Archive', tar:'Archive', gz:'Archive',
+    js:'JavaScript', ts:'TypeScript', py:'Python', html:'HTML',
+    css:'CSS', json:'JSON', csv:'CSV', sql:'SQL'
+  };
+  return types[ext] || ext.toUpperCase() || 'File';
+}
+
+function formatSize(bytes) {
+  if (bytes === 0) return '—';
+  const k = 1024;
+  const sizes = ['B','KB','MB','GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) +
+         ' ' + d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+}
+
+function renderFiles(filter='') {
+  const files = getFiles().filter(f => f.ownerId === currentUser.id || currentUser.role === 'admin');
+  const tbody = document.getElementById('file-tbody');
+  const empty = document.getElementById('file-empty');
+
+  const filtered = filter
+    ? files.filter(f => f.name.toLowerCase().includes(filter.toLowerCase()))
+    : files;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = filtered.map(f => `
+    <tr>
+      <td class="file-name">
+        <span class="file-icon">${getFileIcon(f.name, f.type)}</span>
+        ${escHtml(f.name)}
+      </td>
+      <td><span class="badge badge-blue">${getFileType(f.name, f.type)}</span></td>
+      <td class="file-size">${formatSize(f.size)}</td>
+      <td class="file-date">${formatDate(f.uploaded)}</td>
+      <td>
+        <div class="file-actions">
+          <button class="btn btn-ghost btn-sm" onclick="downloadFile('${f.id}')">⬇️</button>
+          ${currentUser.role === 'admin' || f.ownerId === currentUser.id
+            ? `<button class="btn btn-danger btn-sm" onclick="deleteFile('${f.id}')">🗑️</button>`
+            : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function searchFiles(val) { renderFiles(val); }
+
+function handleFileUpload(event) {
+  const fileList = Array.from(event.target.files);
+  if (!fileList.length) return;
+
+  let i = 0;
+  function uploadNext() {
+    if (i >= fileList.length) {
+      document.getElementById('upload-progress').classList.remove('active');
+      renderFiles();
+      notify(`${fileList.length} file(s) uploaded successfully!`, 'success');
+      event.target.value = '';
+      return;
+    }
+
+    const file = fileList[i];
+    i++;
+
+    const prog = document.getElementById('upload-progress');
+    prog.classList.add('active');
+    document.getElementById('upload-filename').textContent = `Uploading: ${file.name}`;
+
+    let pct = 0;
+    const fill = document.getElementById('progress-fill');
+    const pctEl = document.getElementById('upload-pct');
+
+    const interval = setInterval(() => {
+      pct += Math.random() * 20;
+      if (pct >= 100) {
+        pct = 100;
+        clearInterval(interval);
+
+        // Save file
+        const files = getFiles();
+        files.push({
+          id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+          name: file.name,
+          size: file.size,
+          type: 'file',
+          ownerId: currentUser.id,
+          ownerName: currentUser.name,
+          uploaded: new Date().toISOString()
+        });
+        saveFiles(files);
+        logActivity(`${currentUser.name} uploaded "${file.name}" (${formatSize(file.size)})`, 'upload', 'var(--accent)');
+
+        fill.style.width = '100%';
+        pctEl.textContent = '100%';
+        setTimeout(() => {
+          fill.style.width = '0%';
+          uploadNext();
+        }, 400);
+        return;
+      }
+      fill.style.width = pct + '%';
+      pctEl.textContent = Math.round(pct) + '%';
+    }, 80);
+  }
+
+  uploadNext();
+}
+
+function dropFile(e) {
+  e.preventDefault();
+  dragLeave();
+  const dt = e.dataTransfer;
+  if (dt.files.length) {
+    const event = { target: { files: dt.files, value: '' }, dataTransfer: dt };
+    handleFileUpload(event);
+  }
+}
+function dragOver(e) { e.preventDefault(); document.getElementById('drop-zone').classList.add('dragover'); }
+function dragLeave()  { document.getElementById('drop-zone').classList.remove('dragover'); }
+
+function downloadFile(id) {
+  const files = getFiles();
+  const f = files.find(x => x.id === id);
+  if (!f) return;
+  notify(`Downloading ${f.name}...`, 'info');
+  logActivity(`${currentUser.name} downloaded "${f.name}"`, 'download', 'var(--green)');
+}
+
+function deleteFile(id) {
+  const files = getFiles();
+  const f = files.find(x => x.id === id);
+  if (!f) return;
+  if (!confirm(`Delete "${f.name}"?`)) return;
+  saveFiles(files.filter(x => x.id !== id));
+  logActivity(`${currentUser.name} deleted "${f.name}"`, 'delete', 'var(--red)');
+  notify(`"${f.name}" deleted`, 'info');
+  renderFiles();
+}
+
+function createFolder() {
+  const name = prompt('Folder name:');
+  if (!name) return;
+  const files = getFiles();
+  files.push({
+    id: 'f_' + Date.now(),
+    name: name.trim(),
+    size: 0,
+    type: 'folder',
+    ownerId: currentUser.id,
+    ownerName: currentUser.name,
+    uploaded: new Date().toISOString()
+  });
+  saveFiles(files);
+  logActivity(`${currentUser.name} created folder "${name}"`, 'folder', 'var(--yellow)');
+  notify(`Folder "${name}" created`, 'success');
+  renderFiles();
+}
+
+// ════════ ADMIN PANEL ════════
+function renderAdminPanel() {
+  const users = getUsers();
+  const files = getFiles();
+  const totalSize = files.reduce((s,f) => s + (f.size||0), 0);
+
+  // Stats
+  document.getElementById('admin-stats-grid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-card-label">TOTAL USERS</div>
+      <div class="stat-card-value">${users.length}</div>
+      <div class="stat-card-sub">↑ All time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">TOTAL FILES</div>
+      <div class="stat-card-value">${files.length}</div>
+      <div class="stat-card-sub">Across all users</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">STORAGE USED</div>
+      <div class="stat-card-value" style="font-size:24px">${formatSize(totalSize)}</div>
+      <div class="stat-card-sub">Combined total</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card-label">ACTIVE SESSIONS</div>
+      <div class="stat-card-value">1</div>
+      <div class="stat-card-sub text-green">● Online now</div>
+    </div>
+  `;
+
+  renderUserTable();
+}
+
+function renderUserTable() {
+  const users = getUsers();
+  document.getElementById('user-count-label').textContent = `${users.length} user${users.length!==1?'s':''}`;
+
+  document.getElementById('users-tbody').innerHTML = users.map(u => `
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="avatar" style="width:30px;height:30px;font-size:12px">
+            ${u.name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase()}
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:600">${escHtml(u.name)}</div>
+            <div style="font-size:11px;color:var(--text3)">${escHtml(u.email)}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <span class="badge ${u.role==='admin'?'badge-yellow':'badge-blue'}">
+          ${u.role==='admin'?'⭐ Admin':'👤 User'}
+        </span>
+      </td>
+      <td><span style="font-size:12px;color:var(--text2)">${u.quota}</span></td>
+      <td><span class="badge ${u.status==='active'?'badge-green':'badge-red'}">
+        ${u.status==='active'?'● Active':'○ Inactive'}
+      </span></td>
+      <td style="font-size:12px;color:var(--text2)">${new Date(u.joined).toLocaleDateString()}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-ghost btn-sm" onclick="toggleUserStatus('${u.id}')">
+            ${u.status==='active'?'🔒 Suspend':'🔓 Activate'}
+          </button>
+          ${u.id !== 'u1' ? `<button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}')">🗑️</button>` : ''}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function adminAddUser() {
+  const name     = document.getElementById('new-name').value.trim();
+  const username = document.getElementById('new-username').value.trim().toLowerCase();
+  const email    = document.getElementById('new-email').value.trim();
+  const password = document.getElementById('new-password').value;
+  const role     = document.getElementById('new-role').value;
+  const quota    = document.getElementById('new-quota').value;
+
+  if (!name || !username || !email || !password) {
+    notify('Fill in all fields', 'error'); return;
+  }
+
+  const users = getUsers();
+  if (users.find(u => u.username === username)) {
+    notify('Username already taken', 'error'); return;
+  }
+
+  users.push({
+    id: 'u_' + Date.now(),
+    name, username, email, password, role, quota,
+    status: 'active',
+    joined: new Date().toISOString()
+  });
+  saveUsers(users);
+  logActivity(`Admin registered new user "${username}" (${role})`, 'admin', 'var(--accent)');
+  notify(`User "${username}" registered!`, 'success');
+
+  // Clear form
+  ['new-name','new-username','new-email','new-password'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  renderAdminPanel();
+}
+
+function toggleUserStatus(id) {
+  const users = getUsers();
+  const u = users.find(x => x.id === id);
+  if (!u) return;
+  u.status = u.status === 'active' ? 'suspended' : 'active';
+  saveUsers(users);
+  logActivity(`Admin ${u.status === 'active' ? 'activated' : 'suspended'} user "${u.username}"`, 'admin', 'var(--yellow)');
+  notify(`User ${u.status}`, 'info');
+  renderUserTable();
+}
+
+function deleteUser(id) {
+  const users = getUsers();
+  const u = users.find(x => x.id === id);
+  if (!u || !confirm(`Delete user "${u.username}"?`)) return;
+  saveUsers(users.filter(x => x.id !== id));
+  logActivity(`Admin deleted user "${u.username}"`, 'admin', 'var(--red)');
+  notify(`User "${u.username}" deleted`, 'info');
+  renderAdminPanel();
+}
+
+// ════════ ACTIVITY ════════
+function logActivity(msg, type, color) {
+  const log = getActivity();
+  log.unshift({ msg, type, color, time: new Date().toISOString() });
+  if (log.length > 100) log.pop();
+  saveActivity(log);
+}
+
+function renderActivity() {
+  const log = getActivity();
+  const list = document.getElementById('activity-list');
+
+  if (!log.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📭</div><div>No activity yet</div></div>`;
+    return;
+  }
+
+  list.innerHTML = log.map(item => `
+    <div class="activity-item">
+      <div class="activity-dot" style="background:${item.color}"></div>
+      <div class="activity-content">
+        <div class="activity-msg">${escHtml(item.msg)}</div>
+        <div class="activity-time">${formatDate(item.time)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function clearActivity() {
+  if (!confirm('Clear all activity logs?')) return;
+  saveActivity([]);
+  renderActivity();
+  notify('Activity log cleared', 'info');
+}
+
+// ════════ UTILS ════════
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+// Enter key on login
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const loginForm = document.getElementById('form-login');
+    const regForm   = document.getElementById('form-register');
+    if (loginForm && loginForm.style.display !== 'none') handleLogin();
+    else if (regForm && regForm.style.display !== 'none') handleRegister();
+  }
+});
+
+// Close sidebar on outside click (mobile)
+document.addEventListener('click', e => {
+  const sidebar = document.getElementById('sidebar');
+  if (window.innerWidth <= 768 && sidebar.classList.contains('open')) {
+    if (!sidebar.contains(e.target)) sidebar.classList.remove('open');
+  }
+});
+</script>
+</body>
+</html>
